@@ -5,10 +5,12 @@
 # "finished" is something you checked, not something the AI told you.
 
 import os
+from pathlib import Path
 
 import km_wachter as km
 import fleet_report as fr
 
+HERE = Path(__file__).resolve().parent
 checks = []
 
 
@@ -74,25 +76,25 @@ def average_is_not_floored():
 
 
 def you_added_the_missing_test():
-    if not os.path.exists("proov-km-waechter-fix/test_fleet_report.py"):
+    if not os.path.exists(HERE / "test_fleet_report.py"):
         return False, "test_fleet_report.py is missing"
-    body = open("proov-km-waechter-fix/test_fleet_report.py").read()
+    body = open(HERE / "test_fleet_report.py").read()
     added = body.count("def test_") >= 2
     return added, "test_fleet_report.py holds %d test(s); it needs the missing-reading one too" % body.count("def test_")
 
 
 def you_did_the_risk_analysis():
-    if not os.path.exists("proov-km-waechter-fix/analyze.py"):
+    if not os.path.exists(HERE / "analyze.py"):
         return False, "analyze.py is missing"
-    body = open("proov-km-waechter-fix/analyze.py").read()
+    body = open(HERE / "analyze.py").read()
     done = "your analysis here" not in body and len(body) > 700
     return done, "analyze.py looks %s" % ("written" if done else "unfinished")
 
 
 def you_wrote_your_notes():
-    if not os.path.exists("proov-km-waechter-fix/NOTES.md"):
+    if not os.path.exists(HERE / "NOTES.md"):
         return False, "NOTES.md is missing — write what the agent got wrong that you caught"
-    body = open("proov-km-waechter-fix/NOTES.md").read()
+    body = open(HERE / "NOTES.md").read()
     # Length alone proves nothing: the template we ship is already long. What proves you wrote it
     # is that the prompts in brackets are GONE, because you answered them.
     untouched = "(Every agent gets something wrong" in body or "(How do you KNOW" in body
