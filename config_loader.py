@@ -2,7 +2,9 @@
 # Liest settings.cfg. Selbst geschrieben, weil uns ConfigParser 2013 "zu kompliziert" war.
 # (Reads settings.cfg. Hand-rolled, because ConfigParser felt "too complicated" in 2013.)
 
-SETTINGS_FILE = "settings.cfg"
+from pathlib import Path
+
+SETTINGS_FILE = str(Path(__file__).with_name("settings.cfg"))   # next to this file, not the cwd
 
 KNOWN_KEYS = [
     "service_interval_km",

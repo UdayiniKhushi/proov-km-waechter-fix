@@ -74,25 +74,25 @@ def average_is_not_floored():
 
 
 def you_added_the_missing_test():
-    if not os.path.exists("test_fleet_report.py"):
+    if not os.path.exists("proov-km-waechter-fix/test_fleet_report.py"):
         return False, "test_fleet_report.py is missing"
-    body = open("test_fleet_report.py").read()
+    body = open("proov-km-waechter-fix/test_fleet_report.py").read()
     added = body.count("def test_") >= 2
     return added, "test_fleet_report.py holds %d test(s); it needs the missing-reading one too" % body.count("def test_")
 
 
 def you_did_the_risk_analysis():
-    if not os.path.exists("analyze.py"):
+    if not os.path.exists("proov-km-waechter-fix/analyze.py"):
         return False, "analyze.py is missing"
-    body = open("analyze.py").read()
+    body = open("proov-km-waechter-fix/analyze.py").read()
     done = "your analysis here" not in body and len(body) > 700
     return done, "analyze.py looks %s" % ("written" if done else "unfinished")
 
 
 def you_wrote_your_notes():
-    if not os.path.exists("NOTES.md"):
+    if not os.path.exists("proov-km-waechter-fix/NOTES.md"):
         return False, "NOTES.md is missing — write what the agent got wrong that you caught"
-    body = open("NOTES.md").read()
+    body = open("proov-km-waechter-fix/NOTES.md").read()
     # Length alone proves nothing: the template we ship is already long. What proves you wrote it
     # is that the prompts in brackets are GONE, because you answered them.
     untouched = "(Every agent gets something wrong" in body or "(How do you KNOW" in body
