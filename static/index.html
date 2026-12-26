@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garage Radar</title>
+<style>
+  :root {
+    --bg: #0b0e13; --panel: #131820; --line: #2a323f; --text: #f1f4f8; --muted: #9aa6b6;
+    --red: #ff5a5f; --amber: #ffb020; --green: #35d07f; --ink: #0b0e13;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  header, main { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 24px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .tag { color: var(--muted); }
+  .rule { margin-left: auto; font-family: var(--mono); font-size: 13px; border: 1px solid var(--line); padding: 4px 10px; border-radius: 4px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 16px; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  label, .label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+  select, button, .filebtn { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  select { width: 100%; }
+  button:hover, .filebtn:hover, select:hover { border-color: var(--muted); }
+  button:focus-visible, select:focus-visible, input:focus-visible, .filebtn:focus-within { outline: 2px solid #6aa9ff; outline-offset: 2px; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button[aria-pressed="true"] { background: var(--text); color: var(--ink); border-color: var(--text); font-weight: 700; }
+  .filebtn { display: inline-block; margin-top: 8px; }
+  .filebtn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  input[type=range] { width: 100%; accent-color: #6aa9ff; }
+  .sliderval { font: 700 22px var(--mono); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .health { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-left: 6px solid var(--green); }
+  .health.bad { border-left-color: var(--amber); }
+  .health strong { font-size: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .stat b { display: block; font: 700 26px var(--mono); }
+  .stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 16px 0 40px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-left: 8px solid var(--green); border-radius: 8px; padding: 12px 14px; }
+  .card.amber { border-left-color: var(--amber); } .card.red { border-left-color: var(--red); }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .id { font: 700 17px var(--mono); }
+  .badge { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 4px; color: var(--ink); background: var(--green); }
+  .amber .badge { background: var(--amber); } .red .badge { background: var(--red); }
+  .bar { height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; margin: 10px 0 6px; position: relative; overflow: hidden; }
+  .fill { height: 100%; background: var(--green); transition: width .25s; }
+  .amber .fill { background: var(--amber); } .red .fill { background: var(--red); }
+  .mark { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--text); }
+  .nums { display: flex; justify-content: space-between; font: 13px var(--mono); }
+  .nums b { font-size: 16px; }
+  .reason { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .early { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; border: 1px solid var(--amber); color: var(--amber); border-radius: 4px; padding: 1px 6px; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); grid-column: 1 / -1; }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--panel); border-left: 1px solid var(--line); padding: 20px; overflow-y: auto; transform: translateX(105%); transition: transform .2s; z-index: 5; }
+  #drawer.open { transform: none; }
+  #drawer h2 { margin: 0 0 4px; font-size: 20px; }
+  .q { border: 1px solid var(--line); border-left: 6px solid var(--amber); border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .q .id { font-size: 15px; } .q ul { margin: 6px 0 0; padding-left: 18px; } .q .row { color: var(--muted); font-size: 12px; }
+  .q code { display: block; margin-top: 6px; color: var(--muted); font: 12px var(--mono); word-break: break-all; }
+  .model { color: var(--muted); font-size: 13px; margin-bottom: 40px; }
+  .error { color: var(--red); font-weight: 700; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Garage Radar</h1>
+  <span class="tag">Who needs a service, and who is about to break down.</span>
+  <span class="rule" id="rule"></span>
+</header>
+
+<main>
+  <section class="panel controls" aria-label="Controls">
+    <div>
+      <label for="source">Fleet data</label>
+      <select id="source"></select>
+      <label class="filebtn">Upload .json or .csv<input id="file" type="file" accept=".json,.csv"></label>
+      <div class="error" id="uploadError" role="alert"></div>
+    </div>
+    <div>
+      <div class="label">Look ahead</div>
+      <div class="seg" id="horizon">
+        <button data-days="0" aria-pressed="true">Today</button>
+        <button data-days="7" aria-pressed="false">7 days</button>
+        <button data-days="14" aria-pressed="false">14 days</button>
+        <button data-days="30" aria-pressed="false">30 days</button>
+      </div>
+      <div class="hint" id="horizonHint">Showing the readings as recorded.</div>
+    </div>
+    <div>
+      <label for="daily">What if every car drives this many km a day</label>
+      <div class="sliderval"><span id="dailyVal">0</span> km/day</div>
+      <input id="daily" type="range" min="0" max="300" step="5" value="0">
+      <div class="hint">Projects every odometer forward, then re-runs the 80% rule and the risk score.</div>
+    </div>
+  </section>
+
+  <section class="panel health" id="health" aria-live="polite"></section>
+
+  <section class="stats" id="stats" aria-label="Summary"></section>
+
+  <section class="grid" id="grid" aria-label="Fleet grid, riskiest first"></section>
+
+  <p class="model" id="model"></p>
+</main>
+
+<aside id="drawer" aria-label="Quarantined rows" aria-hidden="true">
+  <button id="closeDrawer" style="float:right">Close</button>
+  <h2>Quarantined rows</h2>
+  <div class="hint">These rows failed the data check. They are left out of every number on this page.</div>
+  <div id="qlist"></div>
+</aside>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { source: "sample", horizon: 0, daily: 0, quarantined: [] };
+let timer = null, controller = null;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const fmt = (n) => Number(n).toLocaleString("en-US");
+const LABEL = { red: "ATTENTION", amber: "WATCH", green: "HEALTHY" };
+
+async function loadSources(select) {
+  const data = await (await fetch("/api/sources")).json();
+  $("source").replaceChildren(...data.sources.map((s) => {
+    const o = el("option", "", s.label); o.value = s.id; return o;
+  }));
+  if (select) state.source = select;
+  $("source").value = state.source;
+  return data;
+}
+
+async function refresh() {
+  if (controller) controller.abort();
+  controller = new AbortController();
+  const q = new URLSearchParams({ source: state.source, daily_km: state.daily, horizon_days: state.horizon });
+  let data;
+  try {
+    const res = await fetch("/api/fleet?" + q, { signal: controller.signal });
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    data = await res.json();
+  } catch (e) {
+    if (e.name !== "AbortError") $("grid").replaceChildren(el("div", "empty", "Could not load the fleet: " + e.message));
+    return;
+  }
+  render(data);
+}
+
+function render(d) {
+  const s = d.summary;
+  $("rule").textContent = `Interval ${fmt(d.rules.interval_km)} km · flag at ${d.rules.warn_at_percent}%`;
+  state.quarantined = d.quarantined;
+
+  const health = $("health");
+  health.className = "panel health" + (s.quarantined ? " bad" : "");
+  health.replaceChildren();
+  const total = s.valid + s.quarantined;
+  if (s.quarantined) {
+    health.append(el("strong", "", `Data health: ${s.quarantined} of ${total} rows quarantined`),
+      el("span", "tag", "They are excluded from every number below, so bad data cannot skew the averages."));
+    const b = el("button", "", "See why"); b.onclick = openDrawer; health.append(b);
+  } else {
+    health.append(el("strong", "", `Data health: all ${total} rows passed the checks`));
+  }
+
+  const stats = [
+    ["Attention", s.red], ["Watch", s.amber], ["Healthy", s.green],
+    ["Due by 80% rule", s.due], ["Early warnings", s.early_warnings], ["Avg wear", s.average_wear + "%"],
+  ];
+  $("stats").replaceChildren(...stats.map(([name, value]) => {
+    const box = el("div", "stat"); box.append(el("b", "", String(value)), el("span", "", name)); return box;
+  }));
+
+  const grid = $("grid");
+  grid.replaceChildren();
+  if (!d.cards.length) grid.append(el("div", "empty", "No valid cars to show."));
+  for (const c of d.cards) {
+    const card = el("article", "card " + c.status);
+    const top = el("div", "top"); top.append(el("span", "id", c.id), el("span", "badge", LABEL[c.status]));
+    const bar = el("div", "bar"), fill = el("div", "fill");
+    fill.style.width = Math.min(c.wear_percent, 100) + "%";
+    const mark = el("div", "mark"); mark.style.left = d.rules.warn_at_percent + "%";
+    mark.title = d.rules.warn_at_percent + "% flag line";
+    bar.append(fill, mark);
+    const nums = el("div", "nums");
+    const wear = el("span"); wear.append("Wear ", el("b", "", c.wear_percent + "%"));
+    const risk = el("span"); risk.append("Risk ", el("b", "", String(Math.round(c.risk))));
+    nums.append(wear, risk);
+    card.append(top, bar, nums, el("div", "reason", c.reason));
+    if (c.early_warning) card.append(el("span", "early", "EARLY WARNING: before the 80% rule"));
+    grid.append(card);
+  }
+
+  $("model").textContent = "Risk score weights learned from fleet_history.csv: " +
+    Object.entries(d.model).map(([k, v]) => `${k} ${v}`).join(", ") + ". Mileage and age were tested and do not separate breakdowns.";
+}
+
+function openDrawer() {
+  const list = $("qlist");
+  list.replaceChildren(...state.quarantined.map((q) => {
+    const box = el("div", "q");
+    box.append(el("div", "id", q.id || "(no id)"), el("div", "row", "Row " + q.row));
+    const ul = el("ul"); q.reasons.forEach((r) => ul.append(el("li", "", r))); box.append(ul);
+    box.append(el("code", "", JSON.stringify(q.record)));
+    return box;
+  }));
+  $("drawer").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false");
+}
+$("closeDrawer").onclick = () => { $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); };
+
+function setHorizon(days) {
+  state.horizon = days;
+  document.querySelectorAll("#horizon button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.days === days)));
+  $("horizonHint").textContent = days
+    ? `Projected ${days} days ahead at ${state.daily} km/day.`
+    : "Showing the readings as recorded.";
+}
+function later() { clearTimeout(timer); timer = setTimeout(refresh, 80); }
+
+document.querySelectorAll("#horizon button").forEach((b) => {
+  b.onclick = () => { setHorizon(+b.dataset.days); later(); };
+});
+$("daily").oninput = (e) => {
+  state.daily = +e.target.value;
+  $("dailyVal").textContent = state.daily;
+  setHorizon(state.horizon || 14);            // moving the slider means "what if": look ahead
+  later();
+};
+$("source").onchange = (e) => { state.source = e.target.value; later(); };
+$("file").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $("uploadError").textContent = "";
+  const res = await fetch("/api/upload?name=" + encodeURIComponent(file.name), { method: "POST", body: await file.arrayBuffer() });
+  if (!res.ok) { $("uploadError").textContent = (await res.json()).detail || "Upload failed"; return; }
+  await loadSources("upload");
+  later();
+};
+
+(async () => {
+  const info = await loadSources();
+  state.daily = info.default_daily_km;
+  $("daily").value = state.daily; $("dailyVal").textContent = state.daily;
+  refresh();
+})();
+</script>
+</body>
+</html>
