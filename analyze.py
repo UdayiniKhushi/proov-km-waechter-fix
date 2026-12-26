@@ -96,7 +96,7 @@ def risk_score(model: RiskModel, features: dict) -> float:
     """Risk from 0 (safest history) to 100 (riskiest history). Outside that range is clipped."""
     span = model.raw_max - model.raw_min
     score = 100 * (model.raw(features) - model.raw_min) / span
-    return min(100.0, max(0.0, score))
+    return float(min(100.0, max(0.0, score)))
 
 
 def main() -> None:
