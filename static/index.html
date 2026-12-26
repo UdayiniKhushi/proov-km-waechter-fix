@@ -30,6 +30,9 @@
   .filebtn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   input[type=range] { width: 100%; accent-color: #6aa9ff; }
   .sliderval { font: 700 22px var(--mono); }
+  .sliderval small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .idle .sliderval { color: var(--muted); }
+  .idle input[type=range] { opacity: .45; }
   .hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
   .health { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-left: 6px solid var(--green); }
   .health.bad { border-left-color: var(--amber); }
@@ -61,6 +64,8 @@
   .q .id { font-size: 15px; } .q ul { margin: 6px 0 0; padding-left: 18px; } .q .row { color: var(--muted); font-size: 12px; }
   .q code { display: block; margin-top: 6px; color: var(--muted); font: 12px var(--mono); word-break: break-all; }
   .model { color: var(--muted); font-size: 13px; margin-bottom: 40px; }
+  .caption { color: var(--muted); font-size: 13px; margin: 16px 0 0; }
+  .caption:empty { display: none; }
   .error { color: var(--red); font-weight: 700; margin-top: 8px; }
 </style>
 </head>
@@ -89,17 +94,19 @@
       </div>
       <div class="hint" id="horizonHint">Showing the readings as recorded.</div>
     </div>
-    <div>
+    <div id="whatif">
       <label for="daily">What if every car drives this many km a day</label>
-      <div class="sliderval"><span id="dailyVal">0</span> km/day</div>
+      <div class="sliderval"><span id="dailyVal">0</span> km/day <small id="dailyState"></small></div>
       <input id="daily" type="range" min="0" max="300" step="5" value="0">
-      <div class="hint">Projects every odometer forward, then re-runs the 80% rule and the risk score.</div>
+      <div class="hint" id="dailyHint"></div>
     </div>
   </section>
 
   <section class="panel health" id="health" aria-live="polite"></section>
 
   <section class="stats" id="stats" aria-label="Summary"></section>
+
+  <p class="caption" id="caption"></p>
 
   <section class="grid" id="grid" aria-label="Fleet grid, riskiest first"></section>
 
@@ -198,6 +205,7 @@ function render(d) {
     grid.append(card);
   }
 
+  $("caption").textContent = (d.notes || []).join(" ");
   $("model").textContent = "Risk score weights learned from fleet_history.csv: " +
     Object.entries(d.model).map(([k, v]) => `${k} ${v}`).join(", ") + ". Mileage and age were tested and do not separate breakdowns.";
 }
@@ -215,13 +223,20 @@ function openDrawer() {
 }
 $("closeDrawer").onclick = () => { $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); };
 
-function setHorizon(days) {
-  state.horizon = days;
+// One place keeps the look-ahead buttons, the slider and their captions telling the same story.
+function syncWhatIf() {
+  const days = state.horizon, active = days > 0;
   document.querySelectorAll("#horizon button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.days === days)));
-  $("horizonHint").textContent = days
-    ? `Projected ${days} days ahead at ${state.daily} km/day.`
+  $("whatif").classList.toggle("idle", !active);
+  $("dailyState").textContent = active ? "" : "(not applied)";
+  $("horizonHint").textContent = active
+    ? `Projected ${days} days ahead.`
     : "Showing the readings as recorded.";
+  $("dailyHint").textContent = active
+    ? `Applied: every car drives ${state.daily} km/day for ${days} days, +${fmt(state.daily * days)} km each. The 80% rule and risk score are re-run.`
+    : `Not applied: the grid shows readings as recorded. Pick a look-ahead or move the slider to project ${state.daily} km/day forward.`;
 }
+function setHorizon(days) { state.horizon = days; syncWhatIf(); }
 function later() { clearTimeout(timer); timer = setTimeout(refresh, 80); }
 
 document.querySelectorAll("#horizon button").forEach((b) => {
@@ -248,6 +263,7 @@ $("file").onchange = async (e) => {
   const info = await loadSources();
   state.daily = info.default_daily_km;
   $("daily").value = state.daily; $("dailyVal").textContent = state.daily;
+  syncWhatIf();
   refresh();
 })();
 </script>

@@ -100,9 +100,6 @@ def build_card(vehicle: dict, model: analyze.RiskModel, daily_km: float, horizon
         reason += f". Early warning: risk {risk:.0f}, mainly {_drivers(model, features)}"
     elif risk >= RISK_WATCH:
         reason += f". Risk {risk:.0f}, mainly {_drivers(model, features)}"
-    if assumed:
-        reason += f" (assumed fleet-average {', '.join(assumed)})"
-
     return {
         "id": vehicle["id"],
         "odometer": round(car["odometer"]),
@@ -124,6 +121,17 @@ def fleet_view(report: dict, daily_km: float = 0, horizon_days: int = 0) -> dict
     cards = [build_card(v, model, daily_km, horizon_days) for v in vehicles]
     cards.sort(key=lambda c: (c["risk"], c["wear_percent"]), reverse=True)
 
+    # Say once, for the whole dataset, what every car is missing; only odd ones out get a note.
+    common = set.intersection(*(set(c["assumed"]) for c in cards)) if cards else set()
+    for card in cards:
+        extra = [name for name in card["assumed"] if name not in common]
+        if extra:
+            card["reason"] += f" (assumed fleet-average {', '.join(extra)})"
+    notes = []
+    if common:
+        names = " and ".join(name for name in FEATURE_LABELS.values() if name in common)
+        notes.append(f"This data has no {names}, so every car is scored with the fleet average for it.")
+
     summary = {"valid": len(cards), "quarantined": len(report["quarantined_vehicles"])}
     if vehicles:
         projected = [_project(v, daily_km, horizon_days) for v in vehicles]
@@ -142,6 +150,7 @@ def fleet_view(report: dict, daily_km: float = 0, horizon_days: int = 0) -> dict
         "quarantined": report["quarantined_vehicles"],
         "rules": {"interval_km": SERVICE_INTERVAL_KM, "warn_at_percent": WARN_AT_PERCENT},
         "model": {FEATURE_LABELS.get(k, k): round(v, 2) for k, v in model.weights.items()},
+        "notes": notes,
         "daily_km": daily_km,
         "horizon_days": horizon_days,
     }

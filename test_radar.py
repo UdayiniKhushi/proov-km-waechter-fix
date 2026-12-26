@@ -86,3 +86,12 @@ def test_api_upload_runs_through_the_data_guard():
 def test_api_upload_rejects_garbage():
     assert client.post("/api/upload", params={"name": "x.json"}, content="not json").status_code == 400
     assert client.post("/api/upload", params={"name": "x.txt"}, content="a").status_code == 400
+
+
+def test_missing_features_are_explained_once_for_the_whole_dataset():
+    sample = view("sample")
+    assert sample["notes"] == ["This data has no daily km and load factor, so every car is scored with the fleet average for it."]
+    assert all("assumed" not in c["reason"] for c in sample["cards"])
+    # With a look-ahead the slider supplies daily km, so only load factor is still assumed.
+    assert "daily km" not in view("sample", 138, 14)["notes"][0]
+    assert view("history")["notes"] == []
